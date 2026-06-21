@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LP診断ツール</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+            background: #f7f3ef;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+        }
+        h1 {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 32px;
+        }
+        .upload-area {
+            border: 2px dashed #d0c8c0;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            margin-bottom: 24px;
+            display: block;
+            width: 100%;
+        }
+        .upload-area:hover { border-color: #c9a96e; }
+        .upload-area p { color: #888; font-size: 14px; margin-top: 8px; }
+        .upload-icon { font-size: 40px; display: block; }
+        #preview {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-top: 16px;
+            display: none;
+        }
+        input[type="file"] { display: none; }
+        .btn {
+            background: #c9a96e;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 14px 24px;
+            font-size: 16px;
+            width: 100%;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #b8945a; }
+        .btn:disabled { background: #ddd; cursor: not-allowed; }
+        .result {
+            margin-top: 32px;
+            display: none;
+        }
+        .result h2 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 16px;
+        }
+        .category-card {
+            background: #f7f3ef;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 12px;
+        }
+        .category-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .category-name {
+            font-size: 15px;
+            font-weight: bold;
+            color: #333;
+        }
+        .rating-badge {
+            font-size: 12px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+        .rating-良い { background: #d4edda; color: #2d6a4f; }
+        .rating-要改善 { background: #fff3cd; color: #856404; }
+        .rating-弱い { background: #f8d7da; color: #842029; }
+        .rating-総評 { background: #c9a96e; color: white; }
+        .card-総評 { background: #f5ede0; border: 2px solid #c9a96e; }
+        .category-comment {
+            font-size: 14px;
+            color: #555;
+            line-height: 1.7;
+        }
+        .loading {
+            text-align: center;
+            color: #888;
+            padding: 20px;
+            display: none;
+        }
+        .spinner {
+            border: 3px solid #f0ebe4;
+            border-top: 3px solid #c9a96e;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 13px; color: #555; margin-bottom: 6px; font-weight: bold; }
+        .form-input {
+            width: 100%;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 14px;
+            color: #333;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-input:focus { border-color: #c9a96e; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LP診断ツール</h1>
+        <p class="subtitle">LPのスクリーンショットをアップロードすると、改善点を3つ提案します</p>
+
+        <div class="upload-area" onclick="document.getElementById('imageInput').click()">
+            <span class="upload-icon">📄</span>
+            <p>ファーストビューのスクショを貼ってください<br>（2枚までOK・PNG・JPG対応）</p>
+            <div id="preview-container"></div>
+        </div>
+        <input type="file" id="imageInput" accept="image/*" multiple>
+
+        <div class="form-group">
+            <label class="form-label">商品・サービス名</label>
+            <input type="text" id="service-name" class="form-input" placeholder="例：オンライン講座「〇〇マスター講座」">
+        </div>
+        <div class="form-group">
+            <label class="form-label">ターゲット（どんな人向け？）</label>
+            <input type="text" id="target" class="form-input" placeholder="例：副業を始めたい30代女性">
+        </div>
+
+        <button class="btn" id="shindan-btn" onclick="shindan()" disabled>診断する</button>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>AIが分析中です…少々お待ちください</p>
+        </div>
+
+        <div class="result" id="result">
+            <h2>診断結果</h2>
+            <div id="result-content"></div>
+        </div>
+
+        <div id="line-cta" style="display:none; margin-top:24px; background:white; border-radius:12px; padding:28px; text-align:center; border: 2px solid #d4607a;">
+            <p style="font-size:15px; font-weight:bold; color:#333; margin-bottom:8px;">もっと詳しく改善点を知りたい方へ</p>
+            <p style="font-size:13px; color:#666; margin-bottom:20px;">LPの設計・導線・言葉選びについて、プロの視点で個別にアドバイスします。</p>
+            <a href="https://x.gd/UoWwn" target="_blank" style="display:inline-block; background:#d4607a; color:white; text-decoration:none; border-radius:8px; padding:16px 32px; font-size:16px; font-weight:bold; box-shadow:0 4px 12px rgba(0,0,0,0.15);">💬 LINEで無料相談してみる →</a>
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('imageInput');
+        const preview = document.getElementById('preview');
+        const btn = document.getElementById('shindan-btn');
+
+        input.addEventListener('change', function() {
+            const files = this.files;
+            const container = document.getElementById('preview-container');
+            container.innerHTML = '';
+            if (files.length > 0) {
+                Array.from(files).forEach(file => {
+                    const img = document.createElement('img');
+                    img.style.cssText = 'max-width:100%;border-radius:8px;margin-top:8px;display:block;';
+                    const reader = new FileReader();
+                    reader.onload = e => { img.src = e.target.result; };
+                    reader.readAsDataURL(file);
+                    container.appendChild(img);
+                });
+                btn.disabled = false;
+            }
+        });
+
+        async function shindan() {
+            const file = input.files[0];
+            if (!file) return;
+
+            btn.disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+
+            const formData = new FormData();
+            Array.from(input.files).forEach(f => formData.append('images', f));
+            formData.append('service_name', document.getElementById('service-name').value);
+            formData.append('target', document.getElementById('target').value);
+
+            try {
+                const res = await fetch('/shindan', { method: 'POST', body: formData });
+                const text = await res.text();
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch {
+                    document.getElementById('result-content').textContent = 'サーバーエラー: ' + text.slice(0, 300);
+                    document.getElementById('result').style.display = 'block';
+                    return;
+                }
+
+                const container = document.getElementById('result-content');
+                let categories = data.categories;
+                if (!categories && data.result) {
+                    try { categories = JSON.parse(data.result).categories; } catch(e) {}
+                }
+                if (categories) {
+                    container.innerHTML = categories.map(c => `
+                        <div class="category-card card-${c.rating}">
+                            <div class="category-header">
+                                <span class="category-name">${c.name}</span>
+                                <span class="rating-badge rating-${c.rating}">${c.rating}</span>
+                            </div>
+                            <p class="category-comment">${c.comment.replace(/\n/g, '<br>')}</p>
+                        </div>
+                    `).join('');
+                } else {
+                    container.textContent = data.result || data.error;
+                }
+                document.getElementById('result').style.display = 'block';
+                document.getElementById('line-cta').style.display = 'block';
+            } catch (e) {
+                document.getElementById('result-content').textContent = 'エラー: ' + e.message;
+                document.getElementById('result').style.display = 'block';
+            }
+
+            document.getElementById('loading').style.display = 'none';
+            btn.disabled = false;
+        }
+    </script>
+</body>
+</html>
